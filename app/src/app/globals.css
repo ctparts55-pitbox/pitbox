@@ -1,0 +1,67 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  * {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html {
+    font-family: 'Inter', -apple-system, system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    @apply bg-background-light text-slate-800;
+    @apply dark:bg-background-dark dark:text-slate-100;
+  }
+
+  /* Табулярные цифры для сумм и пробегов */
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Скрыть стрелки у числовых инпутов */
+  input[type='number']::-webkit-inner-spin-button,
+  input[type='number']::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+}
+
+@layer components {
+  .btn-primary {
+    @apply h-[44px] rounded-btn bg-primary px-6 text-body font-semibold text-white
+           transition-colors hover:bg-primary-light active:bg-primary-dark
+           disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn-accent {
+    @apply h-[44px] rounded-btn bg-accent px-6 text-body font-semibold text-white
+           transition-colors hover:bg-accent-light active:bg-accent-dark
+           disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn-ghost {
+    @apply h-[44px] rounded-btn bg-transparent px-6 text-body font-medium text-primary
+           transition-colors hover:bg-slate-100 active:bg-slate-200
+           dark:text-slate-200 dark:hover:bg-slate-800;
+  }
+
+  .input-field {
+    @apply h-[48px] w-full rounded-input border border-slate-200 bg-white px-4
+           text-body text-slate-800 outline-none transition-colors
+           placeholder:text-slate-400
+           focus:border-primary focus:ring-2 focus:ring-primary/20
+           dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100;
+  }
+
+  .card {
+    @apply rounded-card bg-surface-light p-4 shadow-sm
+           dark:bg-surface-dark;
+  }
+}

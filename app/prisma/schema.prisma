@@ -1,0 +1,189 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================
+// Глобальные таблицы (без organization_id)
+// ============================================
+
+model User {
+  id             String    @id @default(uuid()) @db.Uuid
+  phone          String    @unique @db.VarChar(20)
+  phoneVerified  Boolean   @default(false) @map("phone_verified")
+  passwordHash   String?   @map("password_hash") @db.VarChar(255)
+  firstName      String?   @map("first_name") @db.VarChar(100)
+  lastName       String?   @map("last_name") @db.VarChar(100)
+  patronymic     String?   @db.VarChar(100)
+  avatarUrl      String?   @map("avatar_url")
+  lastLoginAt    DateTime? @map("last_login_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+  deletedAt      DateTime? @map("deleted_at")
+
+  memberships OrganizationMember[]
+
+  @@map("users")
+}
+
+model SubscriptionPlan {
+  id            String   @id @default(uuid()) @db.Uuid
+  name          String   @db.VarChar(100)
+  code          String   @unique @db.VarChar(50)
+  priceMonthly  Decimal  @map("price_monthly") @db.Decimal(10, 2)
+  priceYearly   Decimal  @map("price_yearly") @db.Decimal(10, 2)
+  maxBranches   Int      @map("max_branches")
+  maxEmployees  Int      @map("max_employees")
+  features      Json     @default("{}")
+  isActive      Boolean  @default(true) @map("is_active")
+
+  subscriptions Subscription[]
+
+  @@map("subscription_plans")
+}
+
+// ============================================
+// Тенантные таблицы (с organization_id + RLS)
+// ============================================
+
+model Organization {
+  id           String    @id @default(uuid()) @db.Uuid
+  name         String    @db.VarChar(255)
+  slug         String    @unique @db.VarChar(100)
+  inn          String?   @db.VarChar(12)
+  ownerType    String    @default("solo") @map("owner_type") @db.VarChar(10)
+  phone        String?   @db.VarChar(20)
+  email        String?   @db.VarChar(255)
+  address      String?
+  city         String?   @db.VarChar(100)
+  logoUrl      String?   @map("logo_url")
+  stampUrl     String?   @map("stamp_url")
+  smsRuApiKey  String?   @map("sms_ru_api_key") @db.VarChar(255)
+  legalName    String?   @map("legal_name")
+  legalDetails Json      @default("{}") @map("legal_details")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+  deletedAt    DateTime? @map("deleted_at")
+
+  members      OrganizationMember[]
+  branches     Branch[]
+  subscription Subscription?
+  settings     OrgSettings?
+
+  @@map("organizations")
+}
+
+model Branch {
+  id               String    @id @default(uuid()) @db.Uuid
+  organizationId   String    @map("organization_id") @db.Uuid
+  name             String    @db.VarChar(255)
+  address          String?
+  phone            String?   @db.VarChar(20)
+  isMain           Boolean   @default(true) @map("is_main")
+  workingHours     Json      @default("{}") @map("working_hours")
+  slotDurationMin  Int       @default(60) @map("slot_duration_min")
+  maxParallelSlots Int       @default(2) @map("max_parallel_slots")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  deletedAt        DateTime? @map("deleted_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+
+  @@index([organizationId])
+  @@map("branches")
+}
+
+model OrganizationMember {
+  id             String    @id @default(uuid()) @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  branchId       String?   @map("branch_id") @db.Uuid
+  role           String    @db.VarChar(20)
+  isActive       Boolean   @default(true) @map("is_active")
+  joinedAt       DateTime  @default(now()) @map("joined_at")
+  invitedBy      String?   @map("invited_by") @db.Uuid
+  deletedAt      DateTime? @map("deleted_at")
+
+  user         User         @relation(fields: [userId], references: [id])
+  organization Organization @relation(fields: [organizationId], references: [id])
+
+  @@unique([userId, organizationId, role])
+  @@index([userId])
+  @@index([organizationId])
+  @@map("organization_members")
+}
+
+model TrialRegistration {
+  id             String   @id @default(uuid()) @db.Uuid
+  phone          String   @unique @db.VarChar(20)
+  usedAt         DateTime @default(now()) @map("used_at")
+  organizationId String?  @map("organization_id") @db.Uuid
+
+  @@map("trial_registrations")
+}
+
+model Subscription {
+  id                  String    @id @default(uuid()) @db.Uuid
+  organizationId      String    @unique @map("organization_id") @db.Uuid
+  planId              String    @map("plan_id") @db.Uuid
+  status              String    @default("trial") @db.VarChar(20)
+  trialStartedAt      DateTime? @map("trial_started_at")
+  trialEndsAt         DateTime? @map("trial_ends_at")
+  currentPeriodStart  DateTime? @map("current_period_start")
+  currentPeriodEnd    DateTime? @map("current_period_end")
+  billingCycle        String?   @map("billing_cycle") @db.VarChar(10)
+  cancelRequestedAt   DateTime? @map("cancel_requested_at")
+  frozenAt            DateTime? @map("frozen_at")
+  autoDeleteAt        DateTime? @map("auto_delete_at")
+  createdAt           DateTime  @default(now()) @map("created_at")
+  updatedAt           DateTime  @updatedAt @map("updated_at")
+
+  organization Organization  @relation(fields: [organizationId], references: [id])
+  plan         SubscriptionPlan @relation(fields: [planId], references: [id])
+
+  @@map("subscriptions")
+}
+
+model OrgSettings {
+  id                  String   @id @default(uuid()) @db.Uuid
+  organizationId      String   @unique @map("organization_id") @db.Uuid
+  timezone            String   @default("Asia/Omsk") @db.VarChar(50)
+  currency            String   @default("RUB") @db.VarChar(3)
+  workingDays         Json     @default("[\"mon\",\"tue\",\"wed\",\"thu\",\"fri\",\"sat\"]") @map("working_days")
+  workingHoursFrom    String   @default("09:00") @map("working_hours_from") @db.VarChar(5)
+  workingHoursTo      String   @default("19:00") @map("working_hours_to") @db.VarChar(5)
+  appointmentSlotMin  Int      @default(60) @map("appointment_slot_min")
+  maxPhotosPerPhase   Int      @default(5) @map("max_photos_per_phase")
+  autoRemindDays      Int      @default(180) @map("auto_remind_days")
+  autoRemindMileage   Int      @default(10000) @map("auto_remind_mileage")
+  smsNewAppointment   Boolean  @default(true) @map("sms_new_appointment")
+  smsCarReady         Boolean  @default(true) @map("sms_car_ready")
+  smsReminder         Boolean  @default(true) @map("sms_reminder")
+  onboardingCompleted Boolean  @default(false) @map("onboarding_completed")
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @updatedAt @map("updated_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+
+  @@map("org_settings")
+}
+
+model AuditLog {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String?  @map("organization_id") @db.Uuid
+  userId         String?  @map("user_id") @db.Uuid
+  action         String   @db.VarChar(50)
+  entityType     String?  @map("entity_type") @db.VarChar(50)
+  entityId       String?  @map("entity_id") @db.Uuid
+  changes        Json     @default("{}")
+  ipAddress      String?  @map("ip_address") @db.VarChar(45)
+  userAgent      String?  @map("user_agent")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  @@index([organizationId])
+  @@index([createdAt])
+  @@map("audit_log")
+}
